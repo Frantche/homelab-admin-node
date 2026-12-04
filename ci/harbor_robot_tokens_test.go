@@ -53,7 +53,7 @@ func (m *robotTokenMock) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && path == "/service/token":
 		m.validateRobot(w, r)
 	case r.Method == http.MethodPost && path == "/test/corrupt-cluster-pull-in-harbor":
-		m.corruptClusterPullInHarbor(w)
+		m.corruptClusterPullInHarbor(w, r)
 	case r.Method == http.MethodPost && path == "/api/v2.0/robots":
 		m.createRobot(w, r)
 	case strings.HasPrefix(path, "/api/v2.0/robots/"):
