@@ -49,14 +49,14 @@
       loop: "{{ harbor_robot_token_contracts }}"
       loop_control:
         loop_var: harbor_robot_token_item
-      when: not (validate_stale_cluster_pull | default(false) | bool)
+      when: not (repair_cluster_pull | default(false) | bool)
 
     - name: Reconcile the same desired state again
       ansible.builtin.include_tasks: ../../ansible/roles/harbor_config/tasks/robot-token.yml
       loop: "{{ harbor_robot_token_contracts }}"
       loop_control:
         loop_var: harbor_robot_token_item
-      when: not (validate_stale_cluster_pull | default(false) | bool)
+      when: not (repair_cluster_pull | default(false) | bool)
 
     - name: Request an explicit builder token rotation
       ansible.builtin.set_fact:
@@ -65,30 +65,14 @@
             harbor_robot_token_contracts[1]
             | combine({'rotation_id': 'ci-second'}, recursive=True)
           }}
-      when: not (validate_stale_cluster_pull | default(false) | bool)
+      when: not (repair_cluster_pull | default(false) | bool)
 
     - name: Reconcile the rotated builder token
       ansible.builtin.include_tasks: ../../ansible/roles/harbor_config/tasks/robot-token.yml
-      when: not (validate_stale_cluster_pull | default(false) | bool)
+      when: not (repair_cluster_pull | default(false) | bool)
 
-    - name: Verify stale credentials fail without implicit rotation
-      when: validate_stale_cluster_pull | default(false) | bool
-      block:
-        - name: Reconcile cluster pull with a revoked stored password
-          ansible.builtin.include_tasks: ../../ansible/roles/harbor_config/tasks/robot-token.yml
-          vars:
-            harbor_robot_token_item: "{{ harbor_robot_token_contracts[0] }}"
-      rescue:
-        - name: Record expected stale credential rejection
-          ansible.builtin.set_fact:
-            stale_cluster_pull_failure_task: "{{ ansible_failed_task.name | default('') }}"
-        - name: Confirm stale credential was rejected
-          ansible.builtin.assert:
-            that:
-              - stale_cluster_pull_failure_task == 'Reject Harbor robot credentials that no longer authenticate'
-
-    - name: Ensure stale credential rejection does not rotate or republish
-      when: validate_stale_cluster_pull | default(false) | bool
-      ansible.builtin.assert:
-        that:
-          - stale_cluster_pull_failure_task == 'Reject Harbor robot credentials that no longer authenticate'
+    - name: Restore cluster pull credential from OpenBao after out-of-band Harbor rotation
+      when: repair_cluster_pull | default(false) | bool
+      ansible.builtin.include_tasks: ../../ansible/roles/harbor_config/tasks/robot-token.yml
+      vars:
+        harbor_robot_token_item: "{{ harbor_robot_token_contracts[0] }}"

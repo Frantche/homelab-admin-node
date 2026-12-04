@@ -532,12 +532,14 @@ The published value contains `registry`, `username`, `password`, `auth`,
 `rotation_id`, and `.dockerconfigjson`. External Secrets can map the last field
 directly into a Kubernetes Secret of type `kubernetes.io/dockerconfigjson`.
 After writing, convergence reads the value back from OpenBao and checks that
-Harbor accepts its robot credentials through the registry token service. If an
-existing value is rejected, convergence fails without rotating it and tells the
-operator to change `rotation_id`; this keeps rotation explicit and avoids
-silently invalidating consumers. Harbor does not expose an existing robot
-password, so the OpenBao copy is the recoverable source. Keep pull paths readable
-only by the cluster AppRoles that need registry access.
+Harbor accepts its robot credentials through the registry token service. If the
+stored credential is rejected and `rotation_id` is unchanged, convergence sets
+the Harbor robot secret back to the exact password in OpenBao and verifies it
+again. It does not write a new password to OpenBao or rotate the secret in this
+repair path. If the repair is rejected, convergence fails and an operator can
+request a rotation by changing `rotation_id`. Harbor does not expose an existing
+robot password, so the OpenBao copy is the recoverable source. Keep pull paths
+readable only by the cluster AppRoles that need registry access.
 
 Rotation is operator-triggered: update the robot's `rotation_id` in the private
 configuration repository and run convergence. There is no scheduled or
