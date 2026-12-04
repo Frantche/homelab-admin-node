@@ -272,3 +272,45 @@
     status_code: [200, 204]
   when: harbor_pull_secret_openbao_data != harbor_pull_secret_payload
   no_log: true
+
+- name: Read back Harbor robot token from OpenBao
+  ansible.builtin.uri:
+    url: "{{ openbao_config_url | default('https://' ~ service_domains.openbao) }}/v1/{{ harbor_pull_secret_mount }}/data/{{ harbor_pull_secret_path }}"
+    method: GET
+    headers:
+      X-Vault-Token: "{{ harbor_pull_secret_openbao_token }}"
+    validate_certs: "{{ harbor_pull_secret_openbao_validate_certs }}"
+    status_code: 200
+  register: harbor_pull_secret_openbao_verified
+  changed_when: false
+  no_log: true
+
+- name: Confirm Harbor robot token was stored exactly in OpenBao
+  ansible.builtin.assert:
+    that:
+      - harbor_pull_secret_openbao_verified.json.data.data == harbor_pull_secret_payload
+    fail_msg: "Harbor robot credential publication to OpenBao could not be verified."
+  no_log: true
+
+- name: Validate stored Harbor robot credential with the registry token service
+  ansible.builtin.uri:
+    url: "{{ harbor_config_url | default('https://' ~ service_domains.harbor) }}/service/token?service=harbor-registry&account={{ harbor_pull_secret_openbao_verified.json.data.data.username | urlencode }}"
+    method: GET
+    user: "{{ harbor_pull_secret_openbao_verified.json.data.data.username }}"
+    password: "{{ harbor_pull_secret_openbao_verified.json.data.data.password }}"
+    force_basic_auth: true
+    validate_certs: "{{ harbor_api_validate_certs }}"
+    status_code: [200, 401]
+  register: harbor_pull_secret_authentication
+  changed_when: false
+  no_log: true
+
+- name: Reject Harbor robot credentials that no longer authenticate
+  ansible.builtin.assert:
+    that:
+      - harbor_pull_secret_authentication.status == 200
+    fail_msg: >-
+      The Harbor robot credential stored at {{ harbor_pull_secret_mount }}/{{ harbor_pull_secret_path }}
+      is rejected by Harbor. No automatic rotation was performed; change this robot's
+      rotation_id and converge to request a replacement.
+  no_log: true

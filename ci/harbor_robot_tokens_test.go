@@ -25,12 +25,14 @@ type robotTokenMock struct {
 	updates     int
 	refreshes   int
 	vaultWrites int
+	secrets     map[string]string
 }
 
 func newRobotTokenMock() *robotTokenMock {
 	return &robotTokenMock{
 		robots: make(map[int]map[string]any),
 		vault:  make(map[string]map[string]any),
+		secrets: make(map[string]string),
 		nextID: 42,
 	}
 }
@@ -47,6 +49,10 @@ func (m *robotTokenMock) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.writeVault(w, r, strings.TrimPrefix(path, "/v1/secret/data/"))
 	case r.Method == http.MethodGet && path == "/api/v2.0/robots":
 		m.listRobots(w)
+	case r.Method == http.MethodGet && path == "/service/token":
+		m.validateRobot(w, r)
+	case r.Method == http.MethodPost && path == "/test/corrupt-cluster-pull":
+		m.corruptClusterPull(w)
 	case r.Method == http.MethodPost && path == "/api/v2.0/robots":
 		m.createRobot(w, r)
 	case strings.HasPrefix(path, "/api/v2.0/robots/"):
@@ -105,7 +111,9 @@ func (m *robotTokenMock) createRobot(w http.ResponseWriter, r *http.Request) {
 	}
 	m.robots[id] = robot
 	response := cloneMap(robot)
-	response["secret"] = fmt.Sprintf("CreatedSecret%d", id)
+	secret := fmt.Sprintf("CreatedSecret%d", id)
+	m.secrets[robot["name"].(string)] = secret
+	response["secret"] = secret
 	writeJSON(w, http.StatusCreated, response)
 }
 
@@ -126,10 +134,31 @@ func (m *robotTokenMock) updateRobot(w http.ResponseWriter, r *http.Request, pat
 		writeJSON(w, http.StatusOK, map[string]any{})
 	case http.MethodPatch:
 		m.refreshes++
-		writeJSON(w, http.StatusOK, map[string]any{"secret": fmt.Sprintf("RefreshedSecret%d", id)})
+		secret := fmt.Sprintf("RefreshedSecret%d", id)
+		m.secrets[m.robots[id]["name"].(string)] = secret
+		writeJSON(w, http.StatusOK, map[string]any{"secret": secret})
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{})
 	}
+}
+
+func (m *robotTokenMock) validateRobot(w http.ResponseWriter, r *http.Request) {
+	username, password, ok := r.BasicAuth()
+	if !ok || m.secrets[username] != password || r.URL.Query().Get("account") != username || r.URL.Query().Get("service") != "harbor-registry" {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"errors": []any{map[string]any{"code": "UNAUTHORIZED"}}})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"token": "mock-registry-token"})
+}
+
+func (m *robotTokenMock) corruptClusterPull(w http.ResponseWriter, _ *http.Request) {
+	token := cloneMap(m.vault["shared/harbor/cluster-pull"])
+	token["password"] = "revoked-secret"
+	token["auth"] = "invalid"
+	token[".dockerconfigjson"] = `{"auths":{"harbor.example.com":{"username":"robot$ci-cluster-pull","password":"revoked-secret","auth":"invalid"}}}`
+	m.vault["shared/harbor/cluster-pull"] = token
+	m.vaultWrites++
+	writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{"version": m.vaultWrites}})
 }
 
 func TestHarborRobotTokens(t *testing.T) {
@@ -150,18 +179,38 @@ func TestHarborRobotTokens(t *testing.T) {
 	}
 
 	mock.mu.Lock()
-	defer mock.mu.Unlock()
-	if mock.creates != 2 || mock.updates != 0 || mock.refreshes != 1 || mock.vaultWrites != 3 {
-		t.Fatalf("unexpected reconciliation counts: creates=%d updates=%d refreshes=%d vault_writes=%d",
-			mock.creates, mock.updates, mock.refreshes, mock.vaultWrites)
-	}
-
 	assertRobotPermissions(t, mock.robots[42], []string{"*"}, []string{"pull"})
 	assertRobotPermissions(t, mock.robots[43], []string{"dockerhub", "quay"}, []string{"pull", "push"})
 	assertVaultToken(t, mock.vault["shared/harbor/cluster-pull"], "robot$ci-cluster-pull", "ci-initial", "pull", []string{"*"})
 	assertVaultToken(t, mock.vault["shared/harbor/builder"], "robot$ci-builder", "ci-second", "pull_push", []string{"dockerhub", "quay"})
 	if got := mock.vault["shared/harbor/builder"]["password"]; got != "RefreshedSecret43" {
 		t.Fatalf("rotated builder password = %v, want RefreshedSecret43", got)
+	}
+	mock.mu.Unlock()
+
+	// An out-of-band Harbor rotation leaves a stale Vault value. Convergence must
+	// detect it and request an explicit rotation instead of silently changing it.
+	corrupt, err := http.Post(server.URL+"/test/corrupt-cluster-pull", "application/json", strings.NewReader("{}"))
+	if err != nil {
+		t.Fatalf("corrupt mock credential: %v", err)
+	}
+	corrupt.Body.Close()
+	validateStale := exec.Command("ansible-playbook", playbook, "-e", "mock_base_url="+server.URL, "-e", "validate_stale_cluster_pull=true")
+	validateStale.Dir = repoRoot
+	if output, err := validateStale.CombinedOutput(); err != nil {
+		t.Fatalf("stale Harbor robot credential was not rejected by the contract:\n%s", output)
+	} else if !strings.Contains(string(output), "Ensure stale credential rejection does not rotate or republish") {
+		t.Fatalf("stale Harbor robot credential unexpectedly passed reconciliation:\n%s", output)
+	}
+
+	mock.mu.Lock()
+	defer mock.mu.Unlock()
+	if mock.creates != 2 || mock.updates != 0 || mock.refreshes != 1 || mock.vaultWrites != 4 {
+		t.Fatalf("unexpected reconciliation counts: creates=%d updates=%d refreshes=%d vault_writes=%d",
+			mock.creates, mock.updates, mock.refreshes, mock.vaultWrites)
+	}
+	if got := mock.vault["shared/harbor/cluster-pull"]["password"]; got != "revoked-secret" {
+		t.Fatalf("reconciliation changed rejected password to %v; rotation must be explicit", got)
 	}
 }
 
