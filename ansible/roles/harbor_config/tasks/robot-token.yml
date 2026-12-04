@@ -272,3 +272,85 @@
     status_code: [200, 204]
   when: harbor_pull_secret_openbao_data != harbor_pull_secret_payload
   no_log: true
+
+- name: Read back Harbor robot token from OpenBao
+  ansible.builtin.uri:
+    url: "{{ openbao_config_url | default('https://' ~ service_domains.openbao) }}/v1/{{ harbor_pull_secret_mount }}/data/{{ harbor_pull_secret_path }}"
+    method: GET
+    headers:
+      X-Vault-Token: "{{ harbor_pull_secret_openbao_token }}"
+    validate_certs: "{{ harbor_pull_secret_openbao_validate_certs }}"
+    status_code: 200
+  register: harbor_pull_secret_openbao_verified
+  changed_when: false
+  no_log: true
+
+- name: Confirm Harbor robot token was stored exactly in OpenBao
+  ansible.builtin.assert:
+    that:
+      - harbor_pull_secret_openbao_verified.json.data.data == harbor_pull_secret_payload
+    fail_msg: "Harbor robot credential publication to OpenBao could not be verified."
+  no_log: true
+
+- name: Validate stored Harbor robot credential with the registry token service
+  ansible.builtin.uri:
+    url: "{{ harbor_config_url | default('https://' ~ service_domains.harbor) }}/service/token?service=harbor-registry&account={{ harbor_pull_secret_openbao_verified.json.data.data.username | urlencode }}"
+    method: GET
+    user: "{{ harbor_pull_secret_openbao_verified.json.data.data.username }}"
+    password: "{{ harbor_pull_secret_openbao_verified.json.data.data.password }}"
+    force_basic_auth: true
+    validate_certs: "{{ harbor_api_validate_certs }}"
+    status_code: [200, 401]
+  register: harbor_pull_secret_authentication
+  changed_when: false
+  no_log: true
+
+- name: Restore the Harbor robot secret from OpenBao when authentication fails
+  ansible.builtin.uri:
+    url: "{{ harbor_config_url | default('https://' ~ service_domains.harbor) }}/api/v2.0/robots/{{ harbor_pull_secret_robot.id }}"
+    method: PATCH
+    user: admin
+    password: "{{ harbor_runtime.admin_password | default(harbor.admin_password | mandatory('harbor.admin_password is required')) }}"
+    force_basic_auth: true
+    validate_certs: "{{ harbor_api_validate_certs }}"
+    body_format: json
+    body:
+      secret: "{{ harbor_pull_secret_openbao_verified.json.data.data.password }}"
+    status_code: [200, 400]
+  register: harbor_pull_secret_restored
+  changed_when: harbor_pull_secret_restored.status == 200
+  when:
+    - harbor_pull_secret_authentication.status == 401
+    - not harbor_pull_secret_rotation_required | bool
+  no_log: true
+
+- name: Validate the restored Harbor robot credential
+  ansible.builtin.uri:
+    url: "{{ harbor_config_url | default('https://' ~ service_domains.harbor) }}/service/token?service=harbor-registry&account={{ harbor_pull_secret_openbao_verified.json.data.data.username | urlencode }}"
+    method: GET
+    user: "{{ harbor_pull_secret_openbao_verified.json.data.data.username }}"
+    password: "{{ harbor_pull_secret_openbao_verified.json.data.data.password }}"
+    force_basic_auth: true
+    validate_certs: "{{ harbor_api_validate_certs }}"
+    status_code: [200, 401]
+  register: harbor_pull_secret_restored_authentication
+  changed_when: false
+  when:
+    - harbor_pull_secret_restored.status | default(0) | int == 200
+  no_log: true
+
+- name: Confirm Harbor accepts the credential recorded in OpenBao
+  ansible.builtin.assert:
+    that:
+      - >-
+        harbor_pull_secret_authentication.status == 200
+        or (
+          harbor_pull_secret_restored.status | default(0) | int == 200
+          and harbor_pull_secret_restored_authentication.status | default(0) | int == 200
+        )
+    fail_msg: >-
+      The Harbor robot credential stored at {{ harbor_pull_secret_mount }}/{{ harbor_pull_secret_path }}
+      is rejected by Harbor, and restoring it did not resolve authentication. Check the
+      stored value and Harbor robot policy; an explicit rotation can be requested by
+      changing this robot's rotation_id.
+  no_log: true
