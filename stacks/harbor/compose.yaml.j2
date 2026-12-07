@@ -34,7 +34,7 @@ services:
 
   harbor-db:
     <<: *harbor-hardening
-    image: pgautoupgrade/pgautoupgrade:19-trixie@sha256:e64a5af760dc5db0a11cae2acc7ab2ef3cc1df6c541207ff5f70bbd24f9f55af
+    image: pgautoupgrade/pgautoupgrade:19-trixie@sha256:d976d0fdbf35272c296f446b66027e019cb93867a48d3cfbfe20a51517800a66
     container_name: harbor-db
     restart: unless-stopped
     cap_drop:
