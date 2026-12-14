@@ -35,7 +35,7 @@ traefik:
 
 crowdsec:
   enabled: false
-  image: "crowdsecurity/crowdsec:v1.8.2@sha256:2191029f82fce28971706f146cd0cde20a5d39dc9a0ccef7dfffc503d74bc707"
+  image: "crowdsecurity/crowdsec:v1.8.3@sha256:e89986940647f740f7ffd617e2d46d1a4032538bd1a9b3c24c94efb750093bda"
   agent:
     enabled: false
     collections:
@@ -63,7 +63,7 @@ crowdsec:
 
 crowdsec_web_ui:
   enabled: false
-  image: "ghcr.io/theduffman85/crowdsec-web-ui:2026.12.2@sha256:c5219e885f3335829bc45c6b10010c4f1799a98fc2cb18bf2857e0cb99bc7214"
+  image: "ghcr.io/theduffman85/crowdsec-web-ui:2026.12.6@sha256:23d69a1ef1410d8f5fe6bdfadf8c29af10eb51a60c9894cf69ae17f51c533ad9"
   hostname: "crowdsec-ui.example.com"
   allowed_cidrs: []
   lapi:

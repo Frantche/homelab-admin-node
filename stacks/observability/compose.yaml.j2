@@ -1,7 +1,7 @@
 services:
 {% if observability.mock_backend_enabled | default(false) | bool %}
   otel-mock-backend:
-    image: python:3.15-alpine@sha256:a943ed02f4e22d024d2b4fc5083619497dfb9bc1c64c193861f3bc6d3074f5b1
+    image: python:3.15-alpine@sha256:33739afe4a33b86553ae44e38e31b4b587186adadc77d8199a24207188f77a3b
     container_name: otel-mock-backend
     restart: "no"
     read_only: true
@@ -42,7 +42,7 @@ services:
 
 {% endif %}
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.166.0@sha256:3a457b435f530121ad979771bc23d11f7ddd2cc7be219d27db0e6c3751750118
+    image: otel/opentelemetry-collector-contrib:0.167.0@sha256:cdae41ea60d3fda9039c190dfa63a520258087b16cfaef4aae5e4777ba739a5f
     container_name: otel-collector
     restart: "no"
     user: "10001:10001"
