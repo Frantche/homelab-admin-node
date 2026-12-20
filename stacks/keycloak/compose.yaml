@@ -1,6 +1,6 @@
 services:
   keycloak-db:
-    image: pgautoupgrade/pgautoupgrade:19-trixie@sha256:51f66dc20c476652b1b77cdf0b8c26316c7f78af1d01f6e873d2e29756f8ab4d
+    image: pgautoupgrade/pgautoupgrade:19-trixie@sha256:862af8e1e540de40e8f052e88cca7e5283c930678f0245a17106eae7c57b3e10
     restart: "no"
     read_only: true
     container_name: keycloak-db
@@ -44,7 +44,7 @@ services:
       - keycloak-db
 
   keycloak:
-    image: keycloak/keycloak:26.8@sha256:0b4b4b816b16e81ffaac5d1db0860e8ec41a490e8d28b1a0a8493d8dd34e8ab4
+    image: keycloak/keycloak:26.8@sha256:95de2c5998d1992acdaea863aa4c71054cce7ee2e07db80936c8785564308c4e
     container_name: keycloak
     restart: "no"
     user: "1000:0"

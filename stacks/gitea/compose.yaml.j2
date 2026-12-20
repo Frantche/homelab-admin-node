@@ -1,6 +1,6 @@
 services:
   gitea-db:
-    image: pgautoupgrade/pgautoupgrade:19-trixie@sha256:51f66dc20c476652b1b77cdf0b8c26316c7f78af1d01f6e873d2e29756f8ab4d
+    image: pgautoupgrade/pgautoupgrade:19-trixie@sha256:862af8e1e540de40e8f052e88cca7e5283c930678f0245a17106eae7c57b3e10
     container_name: gitea-db
     restart: "no"
     read_only: true
@@ -42,7 +42,7 @@ services:
       - gitea-db
 
   gitea:
-    image: docker.gitea.com/gitea:28.4.0@sha256:1565a01ff935d56156285149acfce48ecc19c5d4e8ed278bebcf06f44e148295
+    image: docker.gitea.com/gitea:28.5.0@sha256:8eb9c08f8a29370b597563737e58525fcd593486381068c653f003ab14990375
     container_name: gitea
     restart: "no"
     cap_drop:
