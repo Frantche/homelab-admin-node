@@ -1,6 +1,6 @@
 services:
   crowdsec-web-ui:
-    image: "{{ crowdsec_web_ui.image | default('ghcr.io/theduffman85/crowdsec-web-ui:2026.12.6@sha256:23d69a1ef1410d8f5fe6bdfadf8c29af10eb51a60c9894cf69ae17f51c533ad9') }}"
+    image: "{{ crowdsec_web_ui.image | default('ghcr.io/theduffman85/crowdsec-web-ui:2026.12.11@sha256:ad65f6d6ae016f274187eab7ab349aa655ad9b95424259a0d2568292cf502dba') }}"
     container_name: crowdsec-web-ui
     user: node
     group_add:
