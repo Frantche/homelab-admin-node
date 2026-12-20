@@ -229,6 +229,13 @@ harbor_config:
 gitea_config:
   enabled: false
   validate_certs: "{{ not (ci_mode | default(false)) }}"
+  forge_pages_oauth:
+    enabled: false
+    name: "Forge Pages"
+    redirect_uri: "https://pages.example.com/callback"
+    openbao:
+      mount: "homelab"
+      path: "gitea/forge-pages"
   actions_runner_registration_token:
     enabled: false
     openbao:

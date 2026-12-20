@@ -560,6 +560,13 @@ Reference: [Gitea documentation](https://docs.gitea.com/).
 ```yaml
 gitea_config:
   enabled: true
+  forge_pages_oauth:
+    enabled: false
+    name: "Forge Pages"
+    redirect_uri: "https://pages.example.com/callback"
+    openbao:
+      mount: "homelab"
+      path: "gitea/forge-pages"
   actions_runner_registration_token:
     enabled: true
     openbao:
@@ -583,6 +590,11 @@ gitea_config:
 | --- | --- | --- |
 | `gitea_config.enabled` | `false` | Enables Gitea API and admin CLI configuration. |
 | `gitea_config.validate_certs` | `{{ not ci_mode }}` | TLS validation for Gitea API calls. |
+| `gitea_config.forge_pages_oauth.enabled` | `false` | Provisions a confidential OAuth client for the external Forge Pages service. |
+| `gitea_config.forge_pages_oauth.name` | `Forge Pages` | Application name owned by the configured Gitea administrator. |
+| `gitea_config.forge_pages_oauth.redirect_uri` | `https://pages.example.com/callback` | Exact HTTPS callback registered with Gitea. |
+| `gitea_config.forge_pages_oauth.openbao.mount` | `homelab` | Declared OpenBao KV-v2 mount. |
+| `gitea_config.forge_pages_oauth.openbao.path` | `gitea/forge-pages` | Dedicated KV-v2 record containing `client_id` and `client_secret`. |
 | `gitea_config.actions_runner_registration_token.enabled` | `false` | Publishes the instance-wide Gitea Actions runner registration token to OpenBao. |
 | `gitea_config.actions_runner_registration_token.openbao.mount` | `homelab` | Existing KV-v2 OpenBao mount. Declare it under `openbao_config.secret_engines`. |
 | `gitea_config.actions_runner_registration_token.openbao.path` | `gitea/actions/runner` | KV-v2 path receiving the instance registration token in its `token` field. |
@@ -599,6 +611,23 @@ gitea_config:
 | `gitea_config.validation.repo` | `admin-node-validation` | Repository used by restore validation. |
 | `gitea_config.validation.issue_title` | `Backup restore sentinel` | Issue title used by restore validation. |
 | `gitea_config_url` | `https://{{ service_domains.gitea }}` | Role default for the Gitea API base URL. |
+
+Forge Pages provisioning requires Gitea administrator credentials and an
+OpenBao token with read and create access to the dedicated KV-v2 path. Declare
+the mount in `openbao_config.secret_engines` first. The Pages service consumes
+`client_id` and `client_secret` from that record. For
+`https://pages.frantchenco.page`, set the callback to
+`https://pages.frantchenco.page/callback`.
+
+The first convergence creates the client and writes the one-time secret using
+KV-v2 check-and-set. Subsequent runs verify the client ID, callback and
+confidential settings against the stored record. If creation succeeds and the
+OpenBao write fails, inspect the Gitea application and OpenBao record before
+retrying. Recover by regenerating the application's secret in Gitea and
+writing the matching ID and secret to the dedicated record, or remove the
+orphaned application if it has no consumers and retry. Existing credentials
+are never rotated automatically. Changing the callback requires an explicit
+coordinated update of the application and configuration.
 
 The PAT is created with the configured Gitea administrator account and stored
 at `homelab/gitea/runner` by default. Its value is in the `token` field;
