@@ -1,0 +1,105 @@
+---
+- name: Manage the Gitea OAuth client for external Forge Pages
+  vars:
+    pages: "{{ gitea_config.forge_pages_oauth }}"
+    pages_token: "{{ openbao.root_token | default(openbao_config.root_token | default(''), true) }}"
+    pages_api: "{{ gitea_config_url }}/api/v1/user/applications/oauth2"
+    pages_kv: "{{ openbao_config_url | default('https://' ~ service_domains.openbao) }}/v1/{{ pages.openbao.mount }}/data/{{ pages.openbao.path }}"
+    pages_apps: "{{ pages_inventory.json | selectattr('name', 'equalto', pages.name) | list }}"
+  module_defaults:
+    ansible.builtin.uri:
+      follow_redirects: none
+      use_netrc: false
+  block:
+    - name: Validate the OAuth callback and dedicated KV-v2 destination
+      ansible.builtin.assert:
+        that:
+          - pages.name | trim | length > 0
+          - pages.redirect_uri is match('^https://[a-zA-Z0-9.-]+/callback$')
+          - pages.openbao.mount is match('^[a-zA-Z0-9_-]+$')
+          - pages.openbao.path is match('^[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*$')
+          - pages.openbao.mount in (openbao_config.secret_engines | selectattr('type', 'equalto', 'kv-v2') | map(attribute='path') | list)
+          - pages_token | length > 0
+          - gitea_runtime.admin_user | length > 0
+          - gitea_runtime.admin_password | length > 0
+        fail_msg: Check forge_pages_oauth settings, Gitea credentials and the OpenBao KV-v2 mount.
+
+    - name: Read Forge Pages credentials from OpenBao
+      ansible.builtin.uri:
+        url: "{{ pages_kv }}"
+        headers:
+          X-Vault-Token: "{{ pages_token }}"
+        validate_certs: "{{ openbao_config.validate_certs | default(not (ci_mode | default(false))) }}"
+        status_code: [200, 404]
+      register: pages_saved
+      no_log: true
+
+    - name: List applications owned by the Gitea administrator
+      ansible.builtin.uri:
+        url: "{{ pages_api }}?limit=50"
+        user: "{{ gitea_runtime.admin_user }}"
+        password: "{{ gitea_runtime.admin_password }}"
+        force_basic_auth: true
+        validate_certs: "{{ gitea_api_validate_certs }}"
+      register: pages_inventory
+      no_log: true
+
+    - name: Refuse incomplete inventories, duplicate clients and inconsistent credentials
+      no_log: true
+      ansible.builtin.assert:
+        that:
+          - pages_inventory.x_total_count | default(-1) | int == pages_inventory.json | length
+          - pages_apps | length <= 1
+          - (pages_apps | length == 0) == (pages_saved.status == 404)
+          - pages_saved.status == 200 or not (pages_saved.json.data | default(false))
+          - pages_apps | length == 0 or pages_apps[0].confidential_client
+          - pages_apps | length == 0 or not pages_apps[0].skip_secondary_authorization
+          - pages_apps | length == 0 or pages_apps[0].redirect_uris == [pages.redirect_uri]
+          - pages_apps | length == 0 or pages_apps[0].client_id == pages_saved.json.data.data.client_id
+          - pages_apps | length == 0 or pages_saved.json.data.data.client_secret | default('') | length > 0
+        fail_msg: Check the Gitea OAuth inventory, callback and matching OpenBao record. No automatic rotation is performed.
+
+    - name: Create the confidential client and save its one-time secret
+      when: pages_apps | length == 0
+      no_log: true
+      block:
+        - name: Register Forge Pages with Gitea
+          ansible.builtin.uri:
+            url: "{{ pages_api }}"
+            method: POST
+            user: "{{ gitea_runtime.admin_user }}"
+            password: "{{ gitea_runtime.admin_password }}"
+            force_basic_auth: true
+            validate_certs: "{{ gitea_api_validate_certs }}"
+            body_format: json
+            body:
+              name: "{{ pages.name }}"
+              redirect_uris: ["{{ pages.redirect_uri }}"]
+              confidential_client: true
+              skip_secondary_authorization: false
+            status_code: 201
+          register: pages_created
+          changed_when: true
+
+        - name: Require both OAuth credentials
+          ansible.builtin.assert:
+            that:
+              - pages_created.json.client_id | default('') | length > 0
+              - pages_created.json.client_secret | default('') | length > 0
+
+        - name: Publish credentials without overwriting existing KV versions
+          ansible.builtin.uri:
+            url: "{{ pages_kv }}"
+            method: POST
+            headers:
+              X-Vault-Token: "{{ pages_token }}"
+            validate_certs: "{{ openbao_config.validate_certs | default(not (ci_mode | default(false))) }}"
+            body_format: json
+            body:
+              options:
+                cas: 0
+              data:
+                client_id: "{{ pages_created.json.client_id }}"
+                client_secret: "{{ pages_created.json.client_secret }}"
+            status_code: 200
+          changed_when: true

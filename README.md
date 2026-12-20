@@ -84,6 +84,15 @@ The full Proxmox, config repo, secrets, deployment, and operations guides are in
 Certificate mode selection and the local CA/Let's Encrypt procedures are in
 the [TLS certificate guide](site/content/en/docs/configuration/tls-certificates.md).
 
+## Forge Pages OAuth
+
+The optional Gitea integration provisions a confidential OAuth client for an
+external Forge Pages service and stores its credentials in OpenBao. Enable
+`gitea_config.forge_pages_oauth` in the private configuration after declaring
+the target KV-v2 mount. The admin node does not run the Pages service.
+See the [Gitea configuration guide](site/content/en/docs/configuration/services.md)
+for the callback, secret contract and recovery procedure.
+
 ## Documentation
 
 The Hugo/Docsy documentation source lives in `site/`.

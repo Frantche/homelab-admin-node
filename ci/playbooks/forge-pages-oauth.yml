@@ -1,0 +1,8 @@
+---
+- name: Test Forge Pages OAuth provisioning
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Provision OAuth credentials against mock APIs
+      ansible.builtin.include_tasks: ../../ansible/roles/gitea_config/tasks/forge-pages-oauth.yml

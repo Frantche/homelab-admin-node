@@ -306,6 +306,14 @@ openbao_config:
 gitea_config:
   enabled: true
   validate_certs: true
+  # Optional external Forge Pages OAuth client. Requires the homelab KV-v2 engine.
+  forge_pages_oauth:
+    enabled: false
+    name: "Forge Pages"
+    redirect_uri: "https://pages.example.com/callback"
+    openbao:
+      mount: "homelab"
+      path: "gitea/forge-pages"
   # Optional instance-wide Gitea Actions runner registration token.
   # Declare the homelab KV-v2 engine under openbao_config.secret_engines.
   actions_runner_registration_token:
