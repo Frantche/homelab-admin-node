@@ -1,0 +1,8 @@
+---
+- name: Test Gitea user visibility reconciliation
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Reconcile visibility against the test API
+      ansible.builtin.include_tasks: ../../ansible/roles/gitea_config/tasks/user-visibility.yml

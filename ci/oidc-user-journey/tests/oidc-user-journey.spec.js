@@ -107,11 +107,24 @@ test.describe('OIDC user journey', () => {
     );
   });
 
-  test('Gitea accepts the Keycloak SSO user', async ({ page }) => {
+  test('Gitea accepts the Keycloak SSO user', async ({ page, request }) => {
     await page.goto(`${domains.gitea}/user/oauth2/keycloak`, { waitUntil: 'domcontentloaded' });
     await completeKeycloakLogin(page);
     await expect(page).toHaveURL(/git\.example\.com/, { timeout: 60000 });
     await expectGiteaWebSession(page);
+    await expectJSONFromBrowser(
+      page,
+      `/user/search_candidates?q=${encodeURIComponent(username)}&orgs=false`,
+      (json) => json?.data?.some((user) => user.login === username && user.visibility === 'limited'),
+      'Gitea authenticated user autocomplete'
+    );
+
+    // The request fixture is isolated from the authenticated browser session.
+    const userSearch = await request.get(`${domains.gitea}/api/v1/users/search`);
+    expect(userSearch.status()).toBe(404);
+    const autocomplete = await request.get(`${domains.gitea}/user/search_candidates?orgs=false`);
+    expect(autocomplete.ok()).toBeTruthy();
+    expect((await autocomplete.json()).data).toEqual([]);
   });
 
   test('OpenBao accepts the Keycloak SSO user', async ({ page }) => {
