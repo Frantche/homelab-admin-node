@@ -1,0 +1,59 @@
+---
+- name: Reconcile public Gitea accounts to limited visibility
+  vars:
+    gitea_users_api: "{{ gitea_config_url }}/api/v1/admin/users"
+    gitea_public_users_query: "{{ gitea_users_api }}?visibility=public&limit=50&sort=id&order=asc"
+    gitea_public_user_count: "{{ gitea_public_users_first.x_total_count | default(-1) | int }}"
+    gitea_public_users_page_size: "{{ [gitea_public_users_first.json | length, 1] | max }}"
+    gitea_public_users: "{{ gitea_public_users_first.json + (gitea_public_users_remaining.results | map(attribute='json') | flatten) }}"
+  module_defaults:
+    ansible.builtin.uri:
+      user: "{{ gitea_runtime.admin_user }}"
+      password: "{{ gitea_runtime.admin_password }}"
+      force_basic_auth: true
+      validate_certs: "{{ gitea_api_validate_certs }}"
+      follow_redirects: none
+      use_netrc: false
+  no_log: true
+  block:
+    - name: List public user accounts (excluding organizations)
+      ansible.builtin.uri:
+        url: "{{ gitea_public_users_query }}&page=1"
+      register: gitea_public_users_first
+
+    - name: Require a valid public account count
+      ansible.builtin.assert:
+        that:
+          - gitea_public_user_count | int >= gitea_public_users_first.json | length
+          - gitea_public_user_count | int == 0 or gitea_public_users_first.json | length > 0
+
+    - name: Read remaining pages before changing account visibility
+      ansible.builtin.uri:
+        url: "{{ gitea_public_users_query }}&page={{ item }}"
+      loop: "{{ range(2, ((gitea_public_user_count | int + gitea_public_users_page_size | int - 1) // (gitea_public_users_page_size | int)) + 1) | list }}"
+      register: gitea_public_users_remaining
+
+    - name: Require a complete inventory of public user accounts
+      ansible.builtin.assert:
+        that:
+          - gitea_public_users | length == gitea_public_user_count | int
+          - gitea_public_users | map(attribute='id') | unique | length == gitea_public_user_count | int
+          - gitea_public_users | rejectattr('visibility', 'equalto', 'public') | list | length == 0
+
+    - name: Change public user accounts to limited visibility
+      ansible.builtin.uri:
+        url: "{{ gitea_users_api }}/{{ item.login | urlencode }}"
+        method: PATCH
+        body_format: json
+        body:
+          visibility: limited
+      loop: "{{ gitea_public_users }}"
+      register: gitea_visibility_update
+      changed_when: true
+      failed_when: gitea_visibility_update.json.visibility | default('') != 'limited' or gitea_visibility_update.status != 200
+
+    - name: Verify that no public user accounts remain
+      ansible.builtin.uri:
+        url: "{{ gitea_public_users_query }}&page=1"
+      register: gitea_public_users_verified
+      failed_when: gitea_public_users_verified.status != 200 or gitea_public_users_verified.x_total_count | default(-1) | int != 0

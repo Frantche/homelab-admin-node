@@ -98,6 +98,10 @@
     - gitea.rotate_admin_password | default(false) | bool
   no_log: true
 
+- name: Restrict visibility of existing Gitea user accounts
+  ansible.builtin.include_tasks: user-visibility.yml
+  when: not (gitea_config_test_mode | default(false))
+
 - name: Reconcile instance-wide Gitea Actions runner registration token
   ansible.builtin.include_tasks: actions-runner-token.yml
   when:

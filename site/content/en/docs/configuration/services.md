@@ -557,6 +557,22 @@ and `write:organization` scopes for Gitea credentials. See
 
 Reference: [Gitea documentation](https://docs.gitea.com/).
 
+Individual user accounts use `limited` visibility by default and can select
+`limited` or `private`. During normal convergence with `gitea_config.enabled`,
+existing public user accounts are migrated to `limited` through the Gitea
+administrator API. Accounts already marked `limited` or `private` keep their
+visibility. The Explore Users page and its search API are disabled for all
+visitors. Anonymous users also receive no individual accounts from the
+autocomplete endpoint. Authenticated users can still search for users when
+adding members to organization teams, and administrators can list accounts
+through the administration interface.
+
+Organization visibility is managed independently. Anonymous visitors can browse
+public organizations and their public repositories. Personal repositories and
+profiles of limited users require authentication, even when a personal
+repository itself is marked public. Publish repositories intended for anonymous
+access under a public organization.
+
 ```yaml
 gitea_config:
   enabled: true
