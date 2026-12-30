@@ -63,7 +63,7 @@ crowdsec:
 
 crowdsec_web_ui:
   enabled: false
-  image: "ghcr.io/theduffman85/crowdsec-web-ui:2026.12.11@sha256:ad65f6d6ae016f274187eab7ab349aa655ad9b95424259a0d2568292cf502dba"
+  image: "ghcr.io/theduffman85/crowdsec-web-ui:2026.12.16@sha256:a22e224e3c8eb2f48735ad3f090372301a4667333ea9c57950a09a21d18a3edb"
   hostname: "crowdsec-ui.example.com"
   allowed_cidrs: []
   lapi:
