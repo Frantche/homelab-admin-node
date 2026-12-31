@@ -7,7 +7,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 PLAYBOOK = ROOT / "ci/playbooks/gitea-webhook-allowlist-contracts.yml"
 KEY = "GITEA__webhook__ALLOWED_HOST_LIST"
@@ -31,7 +30,11 @@ def render(value):
             stderr=subprocess.STDOUT,
             check=False,
         )
-        return result.returncode, result.stdout, (output_dir / "compose.yaml").read_text(encoding="utf-8") if result.returncode == 0 else ""
+        return (
+            result.returncode,
+            result.stdout,
+            (output_dir / "compose.yaml").read_text(encoding="utf-8") if result.returncode == 0 else "",
+        )
 
 
 rc, output, rendered = render("")
