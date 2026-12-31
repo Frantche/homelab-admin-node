@@ -25,6 +25,9 @@
     label: "{{ item.path }}"
   when: not (ci_mode | default(false))
 
+- name: Validate optional Gitea webhook private address
+  ansible.builtin.include_tasks: webhook-allowlist.yml
+
 - name: Ensure gitea stack directory
   ansible.builtin.file:
     path: "{{ admin_node_root }}/stacks/gitea"

@@ -557,6 +557,18 @@ and `write:organization` scopes for Gitea credentials. See
 
 Reference: [Gitea documentation](https://docs.gitea.com/).
 
+Gitea webhook delivery can optionally reach one private IPv4 address. Leave
+`gitea_webhook_allowed_ip` empty to preserve the default. When set, it accepts
+one literal IPv4 address only (no list or CIDR); for example, set
+`gitea_webhook_allowed_ip: "192.0.2.65"` in the private configuration repo,
+replacing the documentation-only address with the intended destination.
+The Compose environment uses Gitea's webhook-scoped
+`GITEA__webhook__ALLOWED_HOST_LIST` setting. With Gitea's default lax egress
+mode, public destinations remain allowed and only the listed private address
+is added. To revoke access, set the value to an empty string and reconverge;
+Compose writes an explicit empty webhook setting so a previously persisted
+`app.ini` value is cleared too.
+
 Individual user accounts use `limited` visibility by default and can select
 `limited` or `private`. During normal convergence with `gitea_config.enabled`,
 existing public user accounts are migrated to `limited` through the Gitea
@@ -605,6 +617,7 @@ gitea_config:
 | Variable | Default/example | Purpose |
 | --- | --- | --- |
 | `gitea_config.enabled` | `false` | Enables Gitea API and admin CLI configuration. |
+| `gitea_webhook_allowed_ip` | empty | Optional single IPv4 address Gitea may call on a private network. Public webhook destinations remain available; lists and CIDRs are rejected. |
 | `gitea_config.validate_certs` | `{{ not ci_mode }}` | TLS validation for Gitea API calls. |
 | `gitea_config.forge_pages_oauth.enabled` | `false` | Provisions a confidential OAuth client for the external Forge Pages service. |
 | `gitea_config.forge_pages_oauth.name` | `Forge Pages` | Application name owned by the configured Gitea administrator. |

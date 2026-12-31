@@ -1,0 +1,21 @@
+---
+- name: Validate the optional Gitea webhook allowlist input and Compose rendering
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    service_domains:
+      gitea: git.example.com
+      keycloak: keycloak.example.com
+    keycloak_config:
+      realm:
+        name: homelab
+  tasks:
+    - name: Use the production allowlist validation task
+      ansible.builtin.include_tasks: ../../ansible/roles/gitea/tasks/webhook-allowlist.yml
+
+    - name: Render Gitea Compose configuration
+      ansible.builtin.template:
+        src: ../../stacks/gitea/compose.yaml.j2
+        dest: "{{ validation_output }}/compose.yaml"
+        mode: "0600"

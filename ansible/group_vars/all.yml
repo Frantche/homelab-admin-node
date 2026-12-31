@@ -226,6 +226,10 @@ harbor_config:
     admin_group: ""
   registry_mirrors: []
 
+# Optional single IPv4 address that Gitea may call from private networks.
+# Leave empty to retain the current webhook egress policy.
+gitea_webhook_allowed_ip: ""
+
 gitea_config:
   enabled: false
   validate_certs: "{{ not (ci_mode | default(false)) }}"

@@ -47,6 +47,10 @@ service_domains:
   traefik: "traefik.example.com"
   crowdsec: "crowdsec.example.com"
 
+# Optional: permit one IPv4 target on private networks for Gitea webhooks.
+# Public webhook destinations remain available; leave empty to keep defaults.
+gitea_webhook_allowed_ip: ""
+
 dns:
   enabled: true
   provider: "pihole" # or "adguardhome"
