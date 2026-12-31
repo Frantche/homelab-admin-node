@@ -253,6 +253,10 @@ gitea_config:
     enabled: false
     name: "keycloak"
     discovery_url: "https://{{ service_domains.keycloak }}/realms/{{ keycloak_config.realm.name }}/.well-known/openid-configuration"
+
+# Optional single IPv4 address that Gitea may call from private networks.
+# Leave empty to retain the current webhook egress policy.
+gitea_webhook_allowed_ip: ""
     scopes: "openid email profile"
     user_sync_enabled: false
   validation:

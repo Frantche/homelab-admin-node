@@ -73,6 +73,7 @@ services:
       GITEA__security__INSTALL_LOCK: "true"
       GITEA__security__SECRET_KEY: ${GITEA_SECRET_KEY}
       GITEA__security__INTERNAL_TOKEN: ${GITEA_INTERNAL_TOKEN}
+      GITEA__webhook__ALLOWED_HOST_LIST: "{{ gitea_webhook_allowed_ip | default('') | trim }}"
       GITEA__oauth2__JWT_SECRET: ${GITEA_JWT_SECRET}
       GITEA__oauth2_client__ENABLE_AUTO_REGISTRATION: "true"
       GITEA__oauth2_client__USERNAME: "preferred_username"

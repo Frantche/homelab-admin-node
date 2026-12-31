@@ -1,0 +1,9 @@
+---
+- name: Validate optional Gitea webhook private address
+  ansible.builtin.assert:
+    that:
+      - >-
+        gitea_webhook_allowed_ip | trim is
+        match('^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$')
+    fail_msg: gitea_webhook_allowed_ip must be one IPv4 address without a CIDR or list.
+  when: (gitea_webhook_allowed_ip | default('') | trim | length) > 0
